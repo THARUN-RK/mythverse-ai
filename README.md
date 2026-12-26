@@ -170,3 +170,10 @@ POSTGRES_HOST_PORT=5432 BACKEND_HOST_PORT=8080 FRONTEND_HOST_PORT=3000 \
 Manifests and provisioning automation live under [`infrastructure/`](infrastructure/):
 - [`infrastructure/scripts/deploy_gcp.sh`](infrastructure/scripts/deploy_gcp.sh): Provisions least-privilege IAM, private GCS bucket ([`cors.json`](infrastructure/storage/cors.json), [`lifecycle.json`](infrastructure/storage/lifecycle.json)), Cloud Tasks queue ([`queue.yaml`](infrastructure/tasks/queue.yaml)), Cloud SQL PostgreSQL 16, Artifact Registry builds, Cloud Run services (`mythverse-api`, `mythverse-worker`, `mythverse-web`), and Cloud Run FFmpeg Job (`mythverse-ffmpeg-job`).
 - Note: Starter Tier projects block Secret Manager, custom Dockerfile builds, Cloud Tasks, and Vertex AI until upgraded via `gcloud alpha express projects add-billing --project=<PROJECT_ID>`.
+
+## Vercel Frontend Deployment
+
+Deploy [`frontend/`](frontend/) cleanly on Vercel (while the FastAPI + FFmpeg + Cloud SQL backend runs on Google Cloud Run):
+1. Set Vercel **Root Directory** to `frontend` (preconfigured via [`frontend/vercel.json`](frontend/vercel.json) with React Router SPA rewrites).
+2. Add environment variable `VITE_API_BASE_URL=https://<YOUR_CLOUD_RUN_API_URL>` in Vercel Project Settings.
+3. Add your live Vercel URL (`https://<your-project>.vercel.app`) to `CORS_ORIGINS` and `FRONTEND_ORIGIN` on the Cloud Run backend.
