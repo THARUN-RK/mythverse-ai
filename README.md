@@ -157,13 +157,14 @@ Open `http://localhost:5173` in your browser. Vite proxies `/api/*` and `/health
 
 ```bash
 cp .env.example .env
-POSTGRES_HOST_PORT=5432 BACKEND_HOST_PORT=8080 FRONTEND_HOST_PORT=3000 \
+# If PostgreSQL is already running locally on port 5432, pass POSTGRES_HOST_PORT=5433:
+POSTGRES_HOST_PORT=5433 BACKEND_HOST_PORT=8080 FRONTEND_HOST_PORT=3000 \
   docker compose up --build -d
 ```
 
 - **Frontend (NGINX SPA)**: `http://localhost:3000`
 - **Backend API (FastAPI + FFmpeg 6.1)**: `http://localhost:8080/api/health`
-- **PostgreSQL 16**: `localhost:5432` (with automatic `alembic upgrade head` on backend startup)
+- **PostgreSQL 16**: `localhost:${POSTGRES_HOST_PORT}` (with automatic `alembic upgrade head` on backend startup)
 
 ## Google Cloud Production Deployment
 
