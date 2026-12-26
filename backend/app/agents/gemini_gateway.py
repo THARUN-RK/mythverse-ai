@@ -98,9 +98,14 @@ class GeminiResearchProvider(BaseResearchProvider):
             if not interaction.output_text:
                 raise GeminiProviderError("Gemini Research Agent returned an empty response.")
             return ResearchFindings.model_validate_json(interaction.output_text)
+        except GeminiProviderError:
+            raise
         except genai_errors.APIError as exc:
             logger.error("Gemini research API error: %s", exc)
             raise GeminiProviderError(f"Gemini Research API error: {exc.message}") from exc
+        except Exception as exc:
+            logger.error("Gemini research agent call failed: %s", exc)
+            raise GeminiProviderError(f"Gemini Research API error: {exc}") from exc
 
 
 class GeminiStoryProvider(BaseStoryProvider):
@@ -153,9 +158,14 @@ class GeminiStoryProvider(BaseStoryProvider):
             if not interaction.output_text:
                 raise GeminiProviderError("Gemini Story Agent returned an empty screenplay.")
             return GeneratedScreenplay.model_validate_json(interaction.output_text)
+        except GeminiProviderError:
+            raise
         except genai_errors.APIError as exc:
             logger.error("Gemini story API error: %s", exc)
             raise GeminiProviderError(f"Gemini Story API error: {exc.message}") from exc
+        except Exception as exc:
+            logger.error("Gemini story agent call failed: %s", exc)
+            raise GeminiProviderError(f"Gemini Story API error: {exc}") from exc
 
 
 class GeminiCharacterProvider(BaseCharacterProvider):

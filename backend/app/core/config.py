@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api"
     frontend_origin: str = "http://localhost:5173"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    cors_origin_regex: str = ""
 
     # Security & Rate Limiting
     jwt_secret_key: str = "replace-with-strong-random-secret-at-least-32-chars"
@@ -68,6 +69,19 @@ class Settings(BaseSettings):
     youtube_client_id: str = ""
     youtube_client_secret: str = ""
     youtube_redirect_uri: str = "http://localhost:8000/api/publishing/youtube/callback"
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: object) -> object:
+        """Ensure PostgreSQL URLs from Render/Heroku/PaaS providers use the installed psycopg v3 driver."""
+        if not isinstance(value, str):
+            return value
+        cleaned = value.strip()
+        if cleaned.startswith("postgres://"):
+            return "postgresql+psycopg://" + cleaned[len("postgres://") :]
+        if cleaned.startswith("postgresql://"):
+            return "postgresql+psycopg://" + cleaned[len("postgresql://") :]
+        return cleaned
 
     @field_validator("jwt_secret_key")
     @classmethod

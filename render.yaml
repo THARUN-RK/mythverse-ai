@@ -1,0 +1,49 @@
+databases:
+  - name: mythverse-db
+    plan: free
+    postgresMajorVersion: "16"
+    databaseName: mythverse_db
+    user: mythverse
+
+services:
+  - type: web
+    name: mythverse-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /health
+    dockerCommand: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mythverse-db
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: WORKER_SHARED_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN_REGEX
+        value: "^https://.*\\.vercel\\.app$"
+      - key: CORS_ORIGINS
+        value: http://localhost:5173,http://127.0.0.1:5173
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_RESEARCH_MODEL
+        value: gemini-helium
+      - key: GEMINI_STORY_MODEL
+        value: gemini-helium
+      - key: VERTEX_VEO_MODEL_ID
+        value: veo-3.1-fast-generate-001
+      - key: YOUTUBE_CLIENT_ID
+        sync: false
+      - key: YOUTUBE_CLIENT_SECRET
+        sync: false
+      - key: YOUTUBE_REDIRECT_URI
+        sync: false

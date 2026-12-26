@@ -42,3 +42,45 @@ def test_all_13_domain_tables_exist_in_postgresql():
         "usage_records",
     }
     assert expected_tables.issubset(table_names)
+
+
+def test_database_url_normalizes_render_postgres_scheme():
+    from app.core.config import Settings
+
+    legacy = Settings(database_url="postgres://user:pass@dpg-123:5432/mythverse_db")
+    render_default = Settings(database_url="postgresql://user:pass@dpg-123:5432/mythverse_db")
+    already_psycopg = Settings(
+        database_url="postgresql+psycopg://user:pass@dpg-123:5432/mythverse_db",
+        cors_origin_regex=r"^https://.*\.vercel\.app$",
+    )
+
+    assert legacy.database_url == "postgresql+psycopg://user:pass@dpg-123:5432/mythverse_db"
+    assert render_default.database_url == "postgresql+psycopg://user:pass@dpg-123:5432/mythverse_db"
+    assert already_psycopg.database_url == "postgresql+psycopg://user:pass@dpg-123:5432/mythverse_db"
+    assert already_psycopg.cors_origin_regex == r"^https://.*\.vercel\.app$"
+
+
+def test_cors_origin_regex_allows_vercel_origins(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.core.config import get_settings
+    from app.main import create_app
+
+    monkeypatch.setenv("CORS_ORIGIN_REGEX", r"^https://.*\.vercel\.app$")
+    get_settings.cache_clear()
+    try:
+        app = create_app()
+        with TestClient(app) as cors_client:
+            res = cors_client.get(
+                "/health",
+                headers={"Origin": "https://mythverse-ai-git-main.vercel.app"},
+            )
+            assert res.status_code == 200
+            assert (
+                res.headers.get("access-control-allow-origin")
+                == "https://mythverse-ai-git-main.vercel.app"
+            )
+    finally:
+        get_settings.cache_clear()
+
+

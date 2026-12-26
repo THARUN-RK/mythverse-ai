@@ -172,9 +172,16 @@ Manifests and provisioning automation live under [`infrastructure/`](infrastruct
 - [`infrastructure/scripts/deploy_gcp.sh`](infrastructure/scripts/deploy_gcp.sh): Provisions least-privilege IAM, private GCS bucket ([`cors.json`](infrastructure/storage/cors.json), [`lifecycle.json`](infrastructure/storage/lifecycle.json)), Cloud Tasks queue ([`queue.yaml`](infrastructure/tasks/queue.yaml)), Cloud SQL PostgreSQL 16, Artifact Registry builds, Cloud Run services (`mythverse-api`, `mythverse-worker`, `mythverse-web`), and Cloud Run FFmpeg Job (`mythverse-ffmpeg-job`).
 - Note: Starter Tier projects block Secret Manager, custom Dockerfile builds, Cloud Tasks, and Vertex AI until upgraded via `gcloud alpha express projects add-billing --project=<PROJECT_ID>`.
 
-## Vercel Frontend Deployment
+## Render + Vercel Deployment (Recommended Without Billing Upgrade)
 
-Deploy [`frontend/`](frontend/) cleanly on Vercel (while the FastAPI + FFmpeg + Cloud SQL backend runs on Google Cloud Run):
-1. Set Vercel **Root Directory** to `frontend` (preconfigured via [`frontend/vercel.json`](frontend/vercel.json) with React Router SPA rewrites).
-2. Add environment variable `VITE_API_BASE_URL=https://<YOUR_CLOUD_RUN_API_URL>` in Vercel Project Settings.
-3. Add your live Vercel URL (`https://<your-project>.vercel.app`) to `CORS_ORIGINS` and `FRONTEND_ORIGIN` on the Cloud Run backend.
+Deploy the backend + PostgreSQL on **Render** using [`render.yaml`](render.yaml) and the React frontend on **Vercel** using [`frontend/vercel.json`](frontend/vercel.json):
+
+1. **Backend & PostgreSQL on Render**:
+   - Open `https://dashboard.render.com/blueprint/new?repo=https://github.com/THARUN-RK/mythverse-ai` to provision `mythverse-db` (PostgreSQL 16) and `mythverse-api` (Docker FastAPI + FFmpeg service running automatic `alembic upgrade head` migrations on boot).
+   - Provide your optional `GEMINI_API_KEY` and YouTube OAuth variables (or leave blank initially and configure later under Render Environment).
+   - Render `postgresql://` connection strings are automatically normalized to `postgresql+psycopg://` by [`Settings`](backend/app/core/config.py), and `CORS_ORIGIN_REGEX=^https://.*\.vercel\.app$` is enabled by default.
+2. **Frontend on Vercel**:
+   - Import `THARUN-RK/mythverse-ai` in Vercel with **Root Directory** set to `frontend` (preconfigured via [`frontend/vercel.json`](frontend/vercel.json) with React Router SPA rewrites).
+   - Set environment variable `VITE_API_BASE_URL=https://<YOUR_RENDER_OR_CLOUD_RUN_API_URL>` in Vercel Project Settings (without a trailing slash).
+   - After Vercel assigns your production domain (`https://<your-project>.vercel.app`), set `FRONTEND_ORIGIN` to that URL on your backend (and add `https://<your-project>.vercel.app` to `CORS_ORIGINS` if running on Cloud Run).
+

@@ -154,15 +154,24 @@ def _setup_user_and_project(client: TestClient, db_session: Session):
     return headers, user, UUID(proj.json()["id"])
 
 
-def test_generate_story_returns_503_without_gemini_key(client: TestClient, db_session: Session):
-    headers, _, project_id = _setup_user_and_project(client, db_session)
-    res = client.post(
-        "/api/stories/generate",
-        headers=headers,
-        json={"project_id": str(project_id)},
-    )
-    assert res.status_code == 503
-    assert "GEMINI_API_KEY" in res.json()["detail"]
+def test_generate_story_returns_503_without_gemini_key(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+):
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    get_settings.cache_clear()
+    try:
+        headers, _, project_id = _setup_user_and_project(client, db_session)
+        res = client.post(
+            "/api/stories/generate",
+            headers=headers,
+            json={"project_id": str(project_id)},
+        )
+        assert res.status_code == 503
+        assert "GEMINI_API_KEY" in res.json()["detail"]
+    finally:
+        get_settings.cache_clear()
 
 
 @pytest.mark.anyio
