@@ -11,7 +11,7 @@ import {
   Unlink,
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import { ApiError } from '../api/client';
+import { ApiError, resolveMediaUrl } from '../api/client';
 import { fetchProjectRenders } from '../api/phase4';
 import {
   approveVideo,
@@ -390,7 +390,7 @@ export function PublishingStudioPage() {
                       <video
                         controls
                         className="w-full rounded-lg border border-slate-800 max-h-72 bg-black"
-                        src={selectedVideo.signed_video_url}
+                        src={resolveMediaUrl(selectedVideo.signed_video_url)}
                       />
                     ) : (
                       selectedVideo && (

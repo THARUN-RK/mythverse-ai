@@ -310,7 +310,7 @@ async def generate_scene_reference_image(
         aspect_ratio=project.video_format.value,
     )
     ext = "png" if "png" in mime_type else "jpg"
-    gcs_uri = gcs.upload_bytes(
+    gcs_uri = gcs.upload_or_store_bytes(
         object_path=f"projects/{project.id}/scene-references/{scene.id}.{ext}",
         data=img_bytes,
         content_type=mime_type,
@@ -421,7 +421,7 @@ async def generate_character_reference_image(
         aspect_ratio="16:9",
     )
     ext = "png" if "png" in mime_type else "jpg"
-    gcs_uri = gcs.upload_bytes(
+    gcs_uri = gcs.upload_or_store_bytes(
         object_path=f"projects/{project.id}/character-references/{char.id}.{ext}",
         data=img_bytes,
         content_type=mime_type,

@@ -28,6 +28,7 @@ firebase-adminsdk*.json
 
 # Local media / render artifacts
 media_tmp/
+media_local/
 *.mp4
 *.wav
 *.mp3

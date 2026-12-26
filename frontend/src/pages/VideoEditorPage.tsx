@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle2, Film, Loader2, Scissors } from 'lucide-react';
-import { ApiError } from '../api/client';
+import { ApiError, resolveMediaUrl } from '../api/client';
 import { fetchProjectRenders, renderProjectVideo } from '../api/phase4';
 import { fetchProjects } from '../api/projects';
 import { AppShell } from '../components/layout/AppShell';
@@ -237,7 +237,7 @@ export function VideoEditorPage() {
                         </span>
                       </div>
                       {vid.signed_video_url ? (
-                        <video controls className="w-full rounded-lg border border-slate-800 max-h-72 bg-black" src={vid.signed_video_url} />
+                        <video controls className="w-full rounded-lg border border-slate-800 max-h-72 bg-black" src={resolveMediaUrl(vid.signed_video_url)} />
                       ) : (
                         <p className="text-[11px] font-mono-code text-slate-400 truncate">
                           {vid.gcs_uri}

@@ -71,10 +71,12 @@ async def run_quality_check(
     payload: QARunRequest,
     *,
     quality_provider: BaseQualityProvider | None = None,
+    gcs_service: GCSStorageService | None = None,
     settings: Settings | None = None,
 ) -> QAReportResponse:
     """Execute deterministic technical QA and optional Gemini cultural/policy editorial audit."""
     cfg = settings or get_settings()
+    gcs = gcs_service or GCSStorageService(cfg)
     project = _authorize_project(db, project_id, current_user)
     video = db.scalar(
         select(GeneratedVideo).where(
@@ -114,16 +116,23 @@ async def run_quality_check(
 
     # 1. Storage URI validity
     has_gcs = video.gcs_uri.startswith("gs://")
+    has_local = video.gcs_uri.startswith("local://") and gcs.local_file_exists(video.gcs_uri)
+    storage_ok = has_gcs or has_local
+    storage_detail = (
+        f"Output stored in private GCS object: {video.gcs_uri}"
+        if has_gcs
+        else (
+            f"Output stored in signed local fallback media storage: {video.gcs_uri}"
+            if has_local
+            else "Missing valid gs:// or existing local:// storage URI for video asset."
+        )
+    )
     checks.append(
         QACheckItem(
             check_name="storage_uri_present",
-            passed=has_gcs,
+            passed=storage_ok,
             severity="critical",
-            detail=(
-                f"Output stored in private GCS object: {video.gcs_uri}"
-                if has_gcs
-                else "Missing valid gs:// storage URI for video asset."
-            ),
+            detail=storage_detail,
         )
     )
 

@@ -9,7 +9,7 @@ import {
   RotateCcw,
   XCircle,
 } from 'lucide-react';
-import { ApiError } from '../api/client';
+import { ApiError, resolveMediaUrl } from '../api/client';
 import { fetchProjects } from '../api/projects';
 import {
   cancelVideoJob,
@@ -422,7 +422,7 @@ export function VideoStudioPage() {
                           <video
                             controls
                             className="w-full rounded-lg border border-slate-800 max-h-64 bg-black"
-                            src={job.signed_video_url}
+                            src={resolveMediaUrl(job.signed_video_url)}
                           />
                         )}
 
@@ -497,7 +497,7 @@ export function VideoStudioPage() {
                         </div>
                         {item.signed_url ? (
                           <a
-                            href={item.signed_url}
+                            href={resolveMediaUrl(item.signed_url)}
                             target="_blank"
                             rel="noreferrer"
                             className="text-xs text-[#e7c868] hover:underline shrink-0"

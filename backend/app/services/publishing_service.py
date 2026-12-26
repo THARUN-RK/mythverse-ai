@@ -268,10 +268,13 @@ async def upload_project_video_to_youtube(
             "Connect a YouTube channel via OAuth2 before uploading."
         )
 
-    if not cfg.gcs_configured and not local_video_override:
-        raise PublishingPreconditionError(
-            "GCS_MEDIA_BUCKET must be configured to retrieve rendered video files for upload."
-        )
+    if not local_video_override:
+        if not video.gcs_uri:
+            raise PublishingPreconditionError("Rendered video has no stored asset URI.")
+        if video.gcs_uri.startswith("gs://") and not cfg.gcs_configured:
+            raise PublishingPreconditionError(
+                "GCS_MEDIA_BUCKET must be configured to retrieve gs:// rendered video files for upload."
+            )
 
     job = PublishingJob(
         project_id=project.id,

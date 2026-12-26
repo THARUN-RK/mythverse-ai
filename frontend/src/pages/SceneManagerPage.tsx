@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Clapperboard, ImagePlus, Loader2, Save, Sparkles } from 'lucide-react';
-import { ApiError } from '../api/client';
+import { ApiError, resolveMediaUrl } from '../api/client';
 import { fetchProjects } from '../api/projects';
 import {
   fetchProjectScenes,
@@ -291,7 +291,7 @@ export function SceneManagerPage() {
                     </div>
                     {scene.signed_reference_image_url && (
                       <img
-                        src={scene.signed_reference_image_url}
+                        src={resolveMediaUrl(scene.signed_reference_image_url)}
                         alt={scene.title}
                         className="rounded-lg border border-slate-800 w-full h-28 object-cover"
                       />

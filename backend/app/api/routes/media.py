@@ -1,13 +1,16 @@
 """Project media retrieval endpoint generating short-lived GCS signed URLs."""
 
+import mimetypes
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.config import get_settings
+from app.core.security import verify_local_media_token
 from app.database.session import get_db
 from app.models.enums import UserRole
 from app.models.project import Project
@@ -18,6 +21,39 @@ from app.schemas.video import MediaAssetItem, ProjectMediaResponse
 from app.services.gcs_service import GCSStorageService
 
 router = APIRouter(prefix="/api/media", tags=["Media"])
+
+
+@router.get("/local/{object_path:path}")
+def download_signed_local_media(
+    object_path: str,
+    expires: int = Query(...),
+    sig: str = Query(...),
+):
+    """Serve a local-disk fallback media asset verified by short-lived HMAC signature."""
+    settings = get_settings()
+    gcs = GCSStorageService(settings)
+    try:
+        normalized = gcs.normalize_object_path(object_path)
+        target = gcs.resolve_local_path(f"local://{normalized}")
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    if not verify_local_media_token(
+        normalized,
+        expires,
+        sig,
+        secret_key=settings.jwt_secret_key,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid or expired local media signature.",
+        )
+
+    if not target.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media asset not found.")
+
+    media_type, _ = mimetypes.guess_type(str(target))
+    return FileResponse(path=str(target), media_type=media_type or "application/octet-stream")
 
 
 @router.get("/{project_id}", response_model=ProjectMediaResponse)

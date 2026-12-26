@@ -3,6 +3,8 @@
 from datetime import datetime, timedelta, timezone
 import base64
 import hashlib
+import hmac
+import time
 from typing import Any
 from uuid import uuid4
 
@@ -120,3 +122,31 @@ def decode_oauth_state_token(state_token: str) -> str:
         return str(payload["sub"])
     except InvalidTokenError as exc:
         raise TokenValidationError("Invalid or expired YouTube OAuth state token.") from exc
+
+
+def sign_local_media_token(
+    object_path: str,
+    expires_ts: int,
+    *,
+    secret_key: str | None = None,
+) -> str:
+    """Create a short-lived HMAC-SHA256 signature for serving local-disk fallback assets."""
+    key = (secret_key or get_settings().jwt_secret_key).encode("utf-8")
+    normalized = object_path.lstrip("/")
+    msg = f"{normalized}:{expires_ts}".encode("utf-8")
+    return hmac.new(key, msg, hashlib.sha256).hexdigest()
+
+
+def verify_local_media_token(
+    object_path: str,
+    expires_ts: int,
+    signature: str,
+    *,
+    secret_key: str | None = None,
+) -> bool:
+    """Verify expiration and HMAC-SHA256 signature of a local media asset URL."""
+    if expires_ts < int(time.time()):
+        return False
+    expected = sign_local_media_token(object_path, expires_ts, secret_key=secret_key)
+    return hmac.compare_digest(expected, signature)
+

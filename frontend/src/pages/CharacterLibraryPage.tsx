@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ImagePlus, Plus, Users } from 'lucide-react';
-import { ApiError } from '../api/client';
+import { ApiError, resolveMediaUrl } from '../api/client';
 import { fetchProjects } from '../api/projects';
 import {
   createCharacter,
@@ -254,7 +254,7 @@ export function CharacterLibraryPage() {
                           ref.signed_url ? (
                             <img
                               key={ref.id}
-                              src={ref.signed_url}
+                              src={resolveMediaUrl(ref.signed_url)}
                               alt={ch.name}
                               className="h-24 w-36 object-cover rounded-lg border border-slate-800"
                             />

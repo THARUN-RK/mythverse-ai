@@ -365,3 +365,182 @@ async def test_flagged_qa_blocks_approval_unless_overridden(
             user,
             VideoApprovalRequest(approved=True),
         )
+
+
+@pytest.mark.anyio
+async def test_local_disk_render_signed_url_qa_and_youtube_upload_without_gcs(
+    client: TestClient,
+    db_session: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    import subprocess
+    import wave
+
+    from app.core.config import get_settings
+    from app.models.enums import SupportedLanguage
+    from app.models.media import Narration
+    from app.schemas.phase4 import RenderRequest
+    from app.services.ffmpeg_service import FFmpegEditingService
+    from app.services.gcs_service import GCSStorageService
+    from app.services.render_service import render_final_project_video
+
+    monkeypatch.setenv("LOCAL_MEDIA_DIR", str(tmp_path))
+    monkeypatch.setenv("GCS_MEDIA_BUCKET", "")
+    get_settings.cache_clear()
+    try:
+        headers, user, project_id, _ = _setup_project_with_rendered_video(
+            client,
+            db_session,
+            resolution="1080x1920",
+        )
+        cfg = get_settings()
+        gcs = GCSStorageService(cfg)
+        ffmpeg = FFmpegEditingService()
+        assert cfg.gcs_configured is False
+        assert ffmpeg.is_available()
+
+        # Store 2 local:// scene clips & 1 local:// narration WAV without GCS
+        clip_src = tmp_path / "src_clip.mp4"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=#0b1120:s=720x1280:d=1",
+                "-c:v",
+                "libx264",
+                str(clip_src),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        clip_bytes = clip_src.read_bytes()
+        for idx in range(2):
+            clip_uri = gcs.upload_or_store_bytes(
+                object_path=f"projects/{project_id}/clips/scene_{idx}.mp4",
+                data=clip_bytes,
+                content_type="video/mp4",
+            )
+            assert clip_uri.startswith("local://")
+            db_session.add(
+                GeneratedVideo(
+                    project_id=project_id,
+                    language="en",
+                    video_type=GeneratedVideoType.SCENE_CLIP,
+                    aspect_ratio="9:16",
+                    duration_seconds=1.0,
+                    resolution="720x1280",
+                    gcs_uri=clip_uri,
+                )
+            )
+
+        wav_path = tmp_path / "src_narr.wav"
+        with wave.open(str(wav_path), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(16000)
+            wf.writeframes(b"\x00\x00" * 16000)
+        narr_uri = gcs.upload_or_store_bytes(
+            object_path=f"projects/{project_id}/narrations/en/narr.wav",
+            data=wav_path.read_bytes(),
+            content_type="audio/wav",
+        )
+        db_session.add(
+            Narration(
+                project_id=project_id,
+                language="en",
+                voice_name="Kore",
+                script_text="Arise on Kurukshetra.",
+                duration_seconds=1.0,
+                gcs_uri=narr_uri,
+                status="completed",
+            )
+        )
+        db_session.commit()
+
+        # Render final video purely from local:// clips without GCS_MEDIA_BUCKET
+        render_res = render_final_project_video(
+            db_session,
+            project_id,
+            user,
+            RenderRequest(language=SupportedLanguage.ENGLISH, include_subtitles=False),
+            ffmpeg_service=ffmpeg,
+            gcs_service=gcs,
+            settings=cfg,
+        )
+        assert render_res.gcs_uri.startswith("local://")
+        assert render_res.signed_video_url is not None
+        assert render_res.signed_video_url.startswith("/api/media/local/")
+
+        # Verify signed streaming endpoint serves MP4 and rejects tampering/traversal
+        dl_res = client.get(render_res.signed_video_url)
+        assert dl_res.status_code == 200
+        assert len(dl_res.content) > 1000
+
+        bad_sig = client.get(render_res.signed_video_url.rsplit("=", 1)[0] + "=tampered")
+        assert bad_sig.status_code == 403
+
+        traversal = client.get("/api/media/local/%2e%2e/secret.mp4?expires=9999999999&sig=bad")
+        assert traversal.status_code == 400
+
+        # Quality Agent passes storage_uri_present for local:// MP4 and approval succeeds
+        qa_report = await run_quality_check(
+            db_session,
+            project_id,
+            render_res.id,
+            user,
+            QARunRequest(include_ai_editorial_check=False),
+            gcs_service=gcs,
+            settings=cfg,
+        )
+        assert qa_report.qa_status == QAStatus.PASSED
+        assert any(c.check_name == "storage_uri_present" and c.passed for c in qa_report.checks)
+
+        approved_video = review_video_approval(
+            db_session,
+            project_id,
+            render_res.id,
+            user,
+            VideoApprovalRequest(approved=True),
+        )
+        assert approved_video.user_approved is True
+
+        # Connect YouTube & upload directly from local:// file without local_video_override or GCS
+        yt_cfg = Settings(
+            youtube_client_id="yt-client-id",
+            youtube_client_secret="yt-client-secret",
+            youtube_redirect_uri="http://localhost:8000/api/publishing/youtube/callback",
+            local_media_dir=str(tmp_path),
+        )
+        mock_yt = MockYouTubePublisher()
+        await connect_youtube_account(
+            db_session,
+            user,
+            YouTubeConnectRequest(authorization_code="local-auth-code"),
+            publisher=mock_yt,
+            settings=yt_cfg,
+        )
+        pub_job = await upload_project_video_to_youtube(
+            db_session,
+            user,
+            YouTubeUploadRequest(
+                project_id=project_id,
+                video_id=render_res.id,
+                title="Local Disk Render to YouTube",
+                description="Rendered via FFmpeg local fallback and uploaded cleanly.",
+                tags=["MythverseAI"],
+                privacy_status="private",
+            ),
+            publisher=mock_yt,
+            gcs_service=gcs,
+            settings=yt_cfg,
+        )
+        assert pub_job.status.value == "published"
+        assert pub_job.external_video_id == "yt_vid_999"
+        assert mock_yt.uploaded_titles == ["Local Disk Render to YouTube"]
+    finally:
+        get_settings.cache_clear()
+

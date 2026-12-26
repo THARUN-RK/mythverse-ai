@@ -124,13 +124,11 @@ async def generate_translations(
             else:
                 srt_text = build_srt_from_lines([(1, base_story.logline or base_story.title, 6)])
 
-            gcs_uri: str | None = None
-            if cfg.gcs_configured:
-                gcs_uri = gcs.upload_bytes(
-                    object_path=f"projects/{project.id}/subtitles/{target_lang}.srt",
-                    data=srt_text.encode("utf-8"),
-                    content_type="application/x-subrip",
-                )
+            gcs_uri = gcs.upload_or_store_bytes(
+                object_path=f"projects/{project.id}/subtitles/{target_lang}.srt",
+                data=srt_text.encode("utf-8"),
+                content_type="application/x-subrip",
+            )
             sub_row = Subtitle(
                 project_id=project.id,
                 language=target_lang,
@@ -180,13 +178,11 @@ async def generate_translations(
             srt_lines = [(1, translated.logline or translated.title, 6)]
 
         srt_content = build_srt_from_lines(srt_lines)
-        sub_gcs_uri: str | None = None
-        if cfg.gcs_configured:
-            sub_gcs_uri = gcs.upload_bytes(
-                object_path=f"projects/{project.id}/subtitles/{target_lang}.srt",
-                data=srt_content.encode("utf-8"),
-                content_type="application/x-subrip",
-            )
+        sub_gcs_uri = gcs.upload_or_store_bytes(
+            object_path=f"projects/{project.id}/subtitles/{target_lang}.srt",
+            data=srt_content.encode("utf-8"),
+            content_type="application/x-subrip",
+        )
         sub_row = Subtitle(
             project_id=project.id,
             language=target_lang,
@@ -244,13 +240,11 @@ def create_manual_subtitle(
     gcs = gcs_service or GCSStorageService(cfg)
     project = _authorize_project(db, payload.project_id, current_user)
 
-    gcs_uri: str | None = None
-    if cfg.gcs_configured:
-        gcs_uri = gcs.upload_bytes(
-            object_path=f"projects/{project.id}/subtitles/{payload.language.value}.{payload.format}",
-            data=payload.content.encode("utf-8"),
-            content_type="application/x-subrip",
-        )
+    gcs_uri = gcs.upload_or_store_bytes(
+        object_path=f"projects/{project.id}/subtitles/{payload.language.value}.{payload.format}",
+        data=payload.content.encode("utf-8"),
+        content_type="application/x-subrip",
+    )
 
     sub = Subtitle(
         project_id=project.id,

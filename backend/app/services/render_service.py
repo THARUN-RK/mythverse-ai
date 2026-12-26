@@ -81,9 +81,10 @@ def render_final_project_video(
             "No generated Veo scene clips exist for this project yet. Generate scene clips first."
         )
 
-    if not cfg.gcs_configured and not local_clip_overrides:
+    requires_gcs_clips = any(clip.gcs_uri.startswith("gs://") for clip in scene_clips)
+    if requires_gcs_clips and not cfg.gcs_configured and not local_clip_overrides:
         raise RenderPreconditionError(
-            "GCS_MEDIA_BUCKET must be configured to download scene clips and archive final renders."
+            "GCS_MEDIA_BUCKET must be configured to download gs:// scene clips."
         )
 
     narrations = list(
@@ -124,7 +125,7 @@ def render_final_project_video(
             narration_paths = list(local_narration_overrides)
         else:
             for idx, narr in enumerate(narrations):
-                if narr.gcs_uri:
+                if narr.gcs_uri and (cfg.gcs_configured or narr.gcs_uri.startswith("local://")):
                     dst = work_dir / f"narr_{idx}.wav"
                     gcs.download_to_file(gcs_uri=narr.gcs_uri, destination_path=str(dst))
                     narration_paths.append(dst)
@@ -134,7 +135,7 @@ def render_final_project_video(
             subtitle_path = work_dir / f"subs_{payload.language.value}.{subtitle.format}"
             if subtitle.content:
                 subtitle_path.write_text(subtitle.content, encoding="utf-8")
-            elif subtitle.gcs_uri:
+            elif subtitle.gcs_uri and (cfg.gcs_configured or subtitle.gcs_uri.startswith("local://")):
                 gcs.download_to_file(
                     gcs_uri=subtitle.gcs_uri,
                     destination_path=str(subtitle_path),
@@ -154,10 +155,7 @@ def render_final_project_video(
             work_dir=work_dir,
         )
 
-        if not cfg.gcs_configured:
-            raise GCSStorageError("GCS_MEDIA_BUCKET must be configured to store final renders.")
-
-        final_gcs_uri = gcs.upload_bytes(
+        final_gcs_uri = gcs.upload_or_store_bytes(
             object_path=f"projects/{project.id}/renders/{payload.language.value}/{render_id}.mp4",
             data=meta.output_path.read_bytes(),
             content_type="video/mp4",

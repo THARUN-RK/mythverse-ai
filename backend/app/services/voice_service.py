@@ -97,13 +97,11 @@ async def generate_voice_narration(
 
     ext = "wav" if "wav" in mime_type else "mp3"
     narration_id = uuid4()
-    gcs_uri: str | None = None
-    if cfg.gcs_configured:
-        gcs_uri = gcs.upload_bytes(
-            object_path=f"projects/{project.id}/narrations/{payload.language.value}/{narration_id}.{ext}",
-            data=audio_bytes,
-            content_type=mime_type,
-        )
+    gcs_uri = gcs.upload_or_store_bytes(
+        object_path=f"projects/{project.id}/narrations/{payload.language.value}/{narration_id}.{ext}",
+        data=audio_bytes,
+        content_type=mime_type,
+    )
 
     narration = Narration(
         id=narration_id,

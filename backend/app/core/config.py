@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     gcp_region: str = "asia-south1"
     gcs_media_bucket: str = ""
     gcs_signed_url_ttl_minutes: int = 15
+    local_media_dir: str = ""
     cloud_tasks_queue: str = "mythverse-video-jobs"
     cloud_run_worker_url: str = ""
     cloud_tasks_service_account_email: str = ""

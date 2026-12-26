@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import logging
+import shutil
+import time
 from datetime import timedelta
+from pathlib import Path, PurePosixPath
+from urllib.parse import quote
 
 import google.auth
 from google.auth.exceptions import GoogleAuthError
@@ -12,20 +16,58 @@ from google.cloud import storage
 from google.cloud.exceptions import GoogleCloudError
 
 from app.core.config import Settings, get_settings
+from app.core.security import sign_local_media_token
 
 logger = logging.getLogger(__name__)
+DEFAULT_LOCAL_MEDIA_DIR = Path(__file__).resolve().parents[2] / "media_local"
 
 
 class GCSStorageError(Exception):
-    """Raised when uploading to or reading from Google Cloud Storage fails."""
+    """Raised when uploading to or reading from Google Cloud Storage or local fallback storage fails."""
 
 
 class GCSStorageService:
-    """Private GCS bucket integration using Application Default Credentials (ADC)."""
+    """Private GCS bucket integration with signed local-disk fallback when GCS_MEDIA_BUCKET is unset."""
 
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
         self._client: storage.Client | None = None
+
+    @property
+    def local_root(self) -> Path:
+        configured = self.settings.local_media_dir.strip()
+        root = Path(configured) if configured else DEFAULT_LOCAL_MEDIA_DIR
+        return root.resolve()
+
+    @staticmethod
+    def normalize_object_path(object_path: str) -> str:
+        raw = object_path.replace("\\", "/").lstrip("/")
+        posix = PurePosixPath(raw)
+        if not raw or posix.is_absolute() or ".." in posix.parts or "." in posix.parts:
+            raise ValueError(f"Unsafe media object path: {object_path}")
+        return posix.as_posix()
+
+    @classmethod
+    def parse_local_uri(cls, uri: str) -> str:
+        """Parse a local://object_path URI and validate against traversal."""
+        if not uri.startswith("local://"):
+            raise ValueError(f"Invalid local storage URI: {uri}")
+        return cls.normalize_object_path(uri[len("local://") :])
+
+    def resolve_local_path(self, uri: str) -> Path:
+        """Resolve a local:// URI safely beneath local_root."""
+        rel_path = self.parse_local_uri(uri)
+        root = self.local_root
+        candidate = (root / rel_path).resolve()
+        if not candidate.is_relative_to(root):
+            raise ValueError(f"Media URI escapes local storage root: {uri}")
+        return candidate
+
+    def local_file_exists(self, uri: str) -> bool:
+        try:
+            return self.resolve_local_path(uri).is_file()
+        except ValueError:
+            return False
 
     def _get_client(self) -> storage.Client:
         if self._client is None:
@@ -79,8 +121,46 @@ class GCSStorageService:
             logger.exception("GCS upload failed for %s", object_path)
             raise GCSStorageError(f"Cloud Storage upload failed: {exc}") from exc
 
+    def store_local_bytes(self, *, object_path: str, data: bytes) -> str:
+        """Persist media bytes under local_root and return a canonical local:// URI."""
+        try:
+            rel_path = self.normalize_object_path(object_path)
+            target = self.resolve_local_path(f"local://{rel_path}")
+        except ValueError as exc:
+            raise GCSStorageError(str(exc)) from exc
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        return f"local://{rel_path}"
+
+    def upload_or_store_bytes(
+        self,
+        *,
+        object_path: str,
+        data: bytes,
+        content_type: str = "video/mp4",
+    ) -> str:
+        """Upload to private GCS when GCS_MEDIA_BUCKET is configured, otherwise save locally."""
+        if self.settings.gcs_configured:
+            return self.upload_bytes(
+                object_path=object_path,
+                data=data,
+                content_type=content_type,
+            )
+        return self.store_local_bytes(object_path=object_path, data=data)
+
     def download_to_file(self, *, gcs_uri: str, destination_path: str) -> str:
-        """Download a private GCS object to a local temporary file for FFmpeg processing."""
+        """Copy a local:// fallback object or download a private gs:// object to destination_path."""
+        if gcs_uri.startswith("local://"):
+            try:
+                src = self.resolve_local_path(gcs_uri)
+            except ValueError as exc:
+                raise GCSStorageError(str(exc)) from exc
+            if not src.is_file():
+                raise GCSStorageError(f"Local media asset missing on disk: {gcs_uri}")
+            Path(destination_path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, destination_path)
+            return destination_path
+
         bucket_name, blob_path = self.parse_gcs_uri(gcs_uri)
         client = self._get_client()
         try:
@@ -96,11 +176,24 @@ class GCSStorageService:
         gcs_uri: str,
         ttl_minutes: int | None = None,
     ) -> str | None:
-        """Generate a short-lived V4 signed URL for a private GCS object.
+        """Generate a short-lived signed URL for a gs:// object or local:// fallback asset.
 
         Returns None cleanly when running locally without signing-capable IAM/ADC credentials,
-        so callers can surface exact GCS URI status instead of fabricating URLs.
+        or when a local:// asset is missing on disk.
         """
+        ttl = ttl_minutes or self.settings.gcs_signed_url_ttl_minutes
+        if gcs_uri.startswith("local://"):
+            if not self.local_file_exists(gcs_uri):
+                return None
+            rel_path = self.parse_local_uri(gcs_uri)
+            expires = int(time.time()) + (ttl * 60)
+            sig = sign_local_media_token(
+                rel_path,
+                expires,
+                secret_key=self.settings.jwt_secret_key,
+            )
+            return f"/api/media/local/{quote(rel_path, safe='/')}?expires={expires}&sig={sig}"
+
         try:
             bucket_name, blob_path = self.parse_gcs_uri(gcs_uri)
         except ValueError:

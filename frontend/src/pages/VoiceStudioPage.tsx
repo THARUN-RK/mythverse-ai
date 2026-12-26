@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Loader2, Mic, Volume2 } from 'lucide-react';
-import { ApiError } from '../api/client';
+import { ApiError, resolveMediaUrl } from '../api/client';
 import { fetchProjectNarrations, generateVoiceNarration } from '../api/phase4';
 import { fetchProjects } from '../api/projects';
 import { AppShell } from '../components/layout/AppShell';
@@ -236,7 +236,7 @@ export function VoiceStudioPage() {
                       </div>
                       <p className="text-xs text-slate-300 line-clamp-3">{item.script_text}</p>
                       {item.signed_audio_url ? (
-                        <audio controls className="w-full h-9" src={item.signed_audio_url} />
+                        <audio controls className="w-full h-9" src={resolveMediaUrl(item.signed_audio_url)} />
                       ) : (
                         item.gcs_uri && (
                           <p className="text-[11px] font-mono-code text-slate-500 truncate">
