@@ -18,6 +18,7 @@ import {
   connectYouTube,
   disconnectYouTube,
   fetchProjectPublishing,
+  fetchYouTubeStatus,
   runVideoQA,
   uploadToYouTube,
 } from '../api/phase5';
@@ -89,15 +90,26 @@ export function PublishingStudioPage() {
 
   useEffect(() => {
     let active = true;
-    fetchProjects()
-      .then((res) => {
+    Promise.all([
+      fetchProjects(),
+      fetchYouTubeStatus().catch(() => null),
+    ])
+      .then(([res, ytStatus]) => {
         if (!active) return;
         setProjects(res.projects);
+        if (ytStatus) {
+          setYtConnection(ytStatus);
+        }
         if (res.projects.length > 0) {
           const first = res.projects[0];
           setSelectedProjectId(first.id);
           setTitle(first.title);
           setDescription(first.description || first.topic_query);
+        }
+      })
+      .catch((err) => {
+        if (active && err instanceof ApiError) {
+          setError(err.detail);
         }
       })
       .finally(() => {
