@@ -1,0 +1,40 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node & Frontend build outputs
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Environment files & credentials (NEVER commit secrets or SA JSON files)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*service-account*.json
+*credentials*.json
+firebase-adminsdk*.json
+
+# Local media / render artifacts
+media_tmp/
+*.mp4
+*.wav
+*.mp3
+*.srt
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

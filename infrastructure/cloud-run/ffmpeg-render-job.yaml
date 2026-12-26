@@ -1,0 +1,44 @@
+apiVersion: run.googleapis.com/v1
+kind: Job
+metadata:
+  name: mythverse-ffmpeg-job
+  labels:
+    app: mythverse-ai
+    component: ffmpeg-job
+    managed-by: antigravity
+spec:
+  template:
+    spec:
+      taskCount: 1
+      template:
+        spec:
+          serviceAccountName: "mythverse-runner@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+          maxRetries: 2
+          timeoutSeconds: 1800
+          containers:
+            - image: "${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/mythverse/backend:${IMAGE_TAG}"
+              command: ["python3", "-m", "app.workers.render_job"]
+              args: ["--project-id", "$(PROJECT_ID)", "--user-id", "$(USER_ID)", "--language", "$(LANGUAGE)"]
+              resources:
+                limits:
+                  cpu: "2000m"
+                  memory: "4Gi"
+              env:
+                - name: APP_ENV
+                  value: "production"
+                - name: GCP_PROJECT_ID
+                  value: "${GCP_PROJECT_ID}"
+                - name: GCP_REGION
+                  value: "${GCP_REGION}"
+                - name: GCS_MEDIA_BUCKET
+                  value: "${GCS_MEDIA_BUCKET}"
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: mythverse-database-url
+                      key: latest
+                - name: JWT_SECRET_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: mythverse-jwt-secret
+                      key: latest

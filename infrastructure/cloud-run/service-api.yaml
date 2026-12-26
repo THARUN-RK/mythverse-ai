@@ -1,0 +1,85 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: mythverse-api
+  labels:
+    app: mythverse-ai
+    component: api
+    managed-by: antigravity
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "5"
+        run.googleapis.com/cloudsql-instances: "${GCP_PROJECT_ID}:${GCP_REGION}:mythverse-pg"
+        run.googleapis.com/cpu-throttling: "true"
+    spec:
+      serviceAccountName: "mythverse-runner@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+      timeoutSeconds: 300
+      containers:
+        - image: "${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/mythverse/backend:${IMAGE_TAG}"
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+          env:
+            - name: APP_ENV
+              value: "production"
+            - name: GCP_PROJECT_ID
+              value: "${GCP_PROJECT_ID}"
+            - name: GCP_REGION
+              value: "${GCP_REGION}"
+            - name: GCS_MEDIA_BUCKET
+              value: "${GCS_MEDIA_BUCKET}"
+            - name: CLOUD_TASKS_QUEUE
+              value: "mythverse-video-jobs"
+            - name: CLOUD_RUN_WORKER_URL
+              value: "${WORKER_URL}/api/workers/video-jobs/execute"
+            - name: CLOUD_TASKS_SERVICE_ACCOUNT_EMAIL
+              value: "mythverse-runner@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+            - name: VERTEX_VEO_MODEL_ID
+              value: "veo-3.1-fast-generate-001"
+            - name: JWT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mythverse-jwt-secret
+                  key: latest
+            - name: WORKER_SHARED_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: mythverse-worker-secret
+                  key: latest
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: mythverse-database-url
+                  key: latest
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mythverse-gemini-key
+                  key: latest
+            - name: YOUTUBE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: mythverse-youtube-client-id
+                  key: latest
+            - name: YOUTUBE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: mythverse-youtube-client-secret
+                  key: latest
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 30

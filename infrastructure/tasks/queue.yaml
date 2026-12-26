@@ -1,0 +1,23 @@
+# Cloud Tasks Queue Configuration for MYTHVERSE AI Video Jobs
+# Apply with:
+# gcloud tasks queues create mythverse-video-jobs \
+#   --location=asia-south1 \
+#   --max-dispatches-per-second=5 \
+#   --max-concurrent-dispatches=10 \
+#   --max-attempts=5 \
+#   --min-backoff=10s \
+#   --max-backoff=300s \
+#   --max-doublings=4 \
+#   --max-retry-duration=1800s
+
+queue: mythverse-video-jobs
+location: asia-south1
+rateLimits:
+  maxDispatchesPerSecond: 5
+  maxConcurrentDispatches: 10
+retryConfig:
+  maxAttempts: 5
+  minBackoff: 10s
+  maxBackoff: 300s
+  maxDoublings: 4
+  maxRetryDuration: 1800s
