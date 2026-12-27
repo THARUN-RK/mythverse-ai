@@ -52,12 +52,14 @@ def test_database_url_normalizes_render_postgres_scheme():
     already_psycopg = Settings(
         database_url="postgresql+psycopg://user:pass@dpg-123:5432/mythverse_db",
         cors_origin_regex=r"^https://.*\.vercel\.app$",
+        frontend_origin="",
     )
 
     assert legacy.database_url == "postgresql+psycopg://user:pass@dpg-123:5432/mythverse_db"
     assert render_default.database_url == "postgresql+psycopg://user:pass@dpg-123:5432/mythverse_db"
     assert already_psycopg.database_url == "postgresql+psycopg://user:pass@dpg-123:5432/mythverse_db"
     assert already_psycopg.cors_origin_regex == r"^https://.*\.vercel\.app$"
+    assert already_psycopg.frontend_origin == "http://localhost:5173"
 
 
 def test_cors_origin_regex_allows_vercel_origins(monkeypatch):

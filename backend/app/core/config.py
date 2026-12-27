@@ -84,6 +84,14 @@ class Settings(BaseSettings):
             return "postgresql+psycopg://" + cleaned[len("postgresql://") :]
         return cleaned
 
+    @field_validator("frontend_origin", mode="before")
+    @classmethod
+    def normalize_frontend_origin(cls, value: object) -> object:
+        """Fall back to local origin when FRONTEND_ORIGIN is left blank in PaaS forms."""
+        if isinstance(value, str) and not value.strip():
+            return "http://localhost:5173"
+        return value
+
     @field_validator("jwt_secret_key")
     @classmethod
     def validate_secret_key(cls, value: str, info) -> str:

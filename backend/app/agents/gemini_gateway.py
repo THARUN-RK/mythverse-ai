@@ -206,8 +206,14 @@ class GeminiCharacterProvider(BaseCharacterProvider):
             if not interaction.output_text:
                 raise GeminiProviderError("Gemini Character Agent returned an empty response.")
             return GeneratedCharactersResult.model_validate_json(interaction.output_text)
+        except GeminiProviderError:
+            raise
         except genai_errors.APIError as exc:
+            logger.error("Gemini character API error: %s", exc)
             raise GeminiProviderError(f"Gemini Character API error: {exc.message}") from exc
+        except Exception as exc:
+            logger.error("Gemini character agent call failed: %s", exc)
+            raise GeminiProviderError(f"Gemini Character API error: {exc}") from exc
 
 
 class GeminiSceneBreakdownProvider(BaseSceneBreakdownProvider):
@@ -257,8 +263,14 @@ class GeminiSceneBreakdownProvider(BaseSceneBreakdownProvider):
             if not interaction.output_text:
                 raise GeminiProviderError("Gemini Scene Agent returned an empty breakdown.")
             return GeneratedScenesResult.model_validate_json(interaction.output_text)
+        except GeminiProviderError:
+            raise
         except genai_errors.APIError as exc:
+            logger.error("Gemini scene breakdown API error: %s", exc)
             raise GeminiProviderError(f"Gemini Scene API error: {exc.message}") from exc
+        except Exception as exc:
+            logger.error("Gemini scene breakdown agent call failed: %s", exc)
+            raise GeminiProviderError(f"Gemini Scene API error: {exc}") from exc
 
 
 class GeminiImageProvider(BaseImageProvider):
@@ -294,8 +306,14 @@ class GeminiImageProvider(BaseImageProvider):
             raw_bytes = base64.b64decode(interaction.output_image.data)
             mime_type = interaction.output_image.mime_type or "image/png"
             return raw_bytes, mime_type
+        except GeminiProviderError:
+            raise
         except genai_errors.APIError as exc:
+            logger.error("Gemini image API error: %s", exc)
             raise GeminiProviderError(f"Gemini Image API error: {exc.message}") from exc
+        except Exception as exc:
+            logger.error("Gemini image agent call failed: %s", exc)
+            raise GeminiProviderError(f"Gemini Image API error: {exc}") from exc
 
 
 class GeminiTranslationProvider(BaseTranslationProvider):
@@ -348,8 +366,14 @@ class GeminiTranslationProvider(BaseTranslationProvider):
                 raise GeminiProviderError("Gemini Translation Agent returned an empty response.")
             result = TranslatedScriptResult.model_validate_json(interaction.output_text)
             return result.model_copy(update={"target_language": target_language})
+        except GeminiProviderError:
+            raise
         except genai_errors.APIError as exc:
+            logger.error("Gemini translation API error: %s", exc)
             raise GeminiProviderError(f"Gemini Translation API error: {exc.message}") from exc
+        except Exception as exc:
+            logger.error("Gemini translation agent call failed: %s", exc)
+            raise GeminiProviderError(f"Gemini Translation API error: {exc}") from exc
 
 
 class GeminiVoiceProvider(BaseVoiceProvider):
@@ -411,8 +435,14 @@ class GeminiVoiceProvider(BaseVoiceProvider):
             mime_type = interaction.output_audio.mime_type or "audio/wav"
             duration = self._measure_wav_duration(audio_bytes)
             return audio_bytes, mime_type, duration
+        except GeminiProviderError:
+            raise
         except genai_errors.APIError as exc:
+            logger.error("Gemini voice TTS API error: %s", exc)
             raise GeminiProviderError(f"Gemini Voice TTS API error: {exc.message}") from exc
+        except Exception as exc:
+            logger.error("Gemini voice TTS agent call failed: %s", exc)
+            raise GeminiProviderError(f"Gemini Voice TTS API error: {exc}") from exc
 
 
 class GeminiQualityProvider(BaseQualityProvider):
@@ -460,5 +490,11 @@ class GeminiQualityProvider(BaseQualityProvider):
             if not interaction.output_text:
                 raise GeminiProviderError("Gemini Quality Agent returned an empty audit.")
             return EditorialQAResult.model_validate_json(interaction.output_text)
+        except GeminiProviderError:
+            raise
         except genai_errors.APIError as exc:
+            logger.error("Gemini quality API error: %s", exc)
             raise GeminiProviderError(f"Gemini Quality API error: {exc.message}") from exc
+        except Exception as exc:
+            logger.error("Gemini quality agent call failed: %s", exc)
+            raise GeminiProviderError(f"Gemini Quality API error: {exc}") from exc
