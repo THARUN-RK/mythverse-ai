@@ -1,9 +1,17 @@
 """FastAPI application entrypoint with CORS, rate limiting, security headers, and error handling."""
 
 import logging
+import os
+import sys
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from pathlib import Path
+
+_APP_FILE = Path(__file__).resolve()
+_BACKEND_DIR = str(_APP_FILE.parents[1] if len(_APP_FILE.parents) > 1 else _APP_FILE.parent)
+if _BACKEND_DIR not in sys.path:
+    sys.path.insert(0, _BACKEND_DIR)
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -51,10 +59,11 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    vercel_cors_regex = r"^https://.*\.vercel\.app$" if os.environ.get("VERCEL") else None
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
-        allow_origin_regex=settings.cors_origin_regex or None,
+        allow_origin_regex=settings.cors_origin_regex or vercel_cors_regex,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
