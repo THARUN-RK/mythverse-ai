@@ -108,6 +108,16 @@ def create_app() -> FastAPI:
     app.include_router(analytics.router)
     app.include_router(operations.router)
 
+    @app.get("/", tags=["Health"])
+    def root_status() -> dict[str, object]:
+        return {
+            "service": settings.app_name,
+            "environment": settings.app_env,
+            "status": "ok",
+            "health": "/health",
+            "docs": "/docs",
+        }
+
     return app
 
 

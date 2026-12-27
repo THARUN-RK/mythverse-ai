@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import shutil
 import time
 from datetime import timedelta
@@ -19,7 +20,11 @@ from app.core.config import Settings, get_settings
 from app.core.security import sign_local_media_token
 
 logger = logging.getLogger(__name__)
-DEFAULT_LOCAL_MEDIA_DIR = Path(__file__).resolve().parents[2] / "media_local"
+_GCS_SERVICE_PATH = Path(__file__).resolve()
+DEFAULT_LOCAL_MEDIA_DIR = (
+    (_GCS_SERVICE_PATH.parents[2] if len(_GCS_SERVICE_PATH.parents) > 2 else _GCS_SERVICE_PATH.parent)
+    / "media_local"
+)
 
 
 class GCSStorageError(Exception):
@@ -36,8 +41,11 @@ class GCSStorageService:
     @property
     def local_root(self) -> Path:
         configured = self.settings.local_media_dir.strip()
-        root = Path(configured) if configured else DEFAULT_LOCAL_MEDIA_DIR
-        return root.resolve()
+        if configured:
+            return Path(configured).resolve()
+        if os.environ.get("VERCEL"):
+            return Path("/tmp/mythverse_media").resolve()
+        return DEFAULT_LOCAL_MEDIA_DIR.resolve()
 
     @staticmethod
     def normalize_object_path(object_path: str) -> str:

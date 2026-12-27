@@ -8,7 +8,11 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Resolve repository root `.env` so running from `backend/` or repo root works consistently.
-ROOT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
+_CONFIG_PATH = Path(__file__).resolve()
+ROOT_ENV_FILE = (
+    (_CONFIG_PATH.parents[3] if len(_CONFIG_PATH.parents) > 3 else _CONFIG_PATH.parent)
+    / ".env"
+)
 
 SUPPORTED_VEO_MODELS: tuple[str, ...] = (
     "veo-3.1-fast-generate-001",
