@@ -45,10 +45,11 @@ def test_all_13_domain_tables_exist_in_postgresql():
 
 
 def test_database_url_normalizes_render_postgres_scheme():
-    from app.core.config import Settings
+    from app.core.config import DEFAULT_DATABASE_URL, Settings
 
     legacy = Settings(database_url="postgres://user:pass@dpg-123:5432/mythverse_db")
     render_default = Settings(database_url="postgresql://user:pass@dpg-123:5432/mythverse_db")
+    blank = Settings(database_url="   ")
     already_psycopg = Settings(
         database_url="postgresql+psycopg://user:pass@dpg-123:5432/mythverse_db",
         cors_origin_regex=r"^https://.*\.vercel\.app$",
@@ -57,6 +58,7 @@ def test_database_url_normalizes_render_postgres_scheme():
 
     assert legacy.database_url == "postgresql+psycopg://user:pass@dpg-123:5432/mythverse_db"
     assert render_default.database_url == "postgresql+psycopg://user:pass@dpg-123:5432/mythverse_db"
+    assert blank.database_url == DEFAULT_DATABASE_URL
     assert already_psycopg.database_url == "postgresql+psycopg://user:pass@dpg-123:5432/mythverse_db"
     assert already_psycopg.cors_origin_regex == r"^https://.*\.vercel\.app$"
     assert already_psycopg.frontend_origin == "http://localhost:5173"
