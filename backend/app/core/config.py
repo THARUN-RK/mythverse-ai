@@ -14,6 +14,8 @@ ROOT_ENV_FILE = (
     / ".env"
 )
 
+DEFAULT_DATABASE_URL = "postgresql+psycopg://mythverse:mythverse_dev@localhost:5432/mythverse_db"
+
 SUPPORTED_VEO_MODELS: tuple[str, ...] = (
     "veo-3.1-fast-generate-001",
     "veo-3.1-generate-001",
@@ -49,7 +51,7 @@ class Settings(BaseSettings):
     worker_shared_secret: str = "local-worker-dev-secret-change-in-production"
 
     # Database
-    database_url: str = "postgresql+psycopg://mythverse:mythverse_dev@localhost:5432/mythverse_db"
+    database_url: str = DEFAULT_DATABASE_URL
     db_echo: bool = False
 
     # Google Cloud (Phase 2 & Phase 6)
@@ -82,6 +84,8 @@ class Settings(BaseSettings):
         if not isinstance(value, str):
             return value
         cleaned = value.strip()
+        if not cleaned:
+            return DEFAULT_DATABASE_URL
         if cleaned.startswith("postgres://"):
             return "postgresql+psycopg://" + cleaned[len("postgres://") :]
         if cleaned.startswith("postgresql://"):

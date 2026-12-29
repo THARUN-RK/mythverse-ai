@@ -42,11 +42,18 @@ const SOURCE_TIERS = [
 export function LandingPage() {
   const { user } = useAuth();
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [healthFailed, setHealthFailed] = useState(false);
 
   useEffect(() => {
     fetchSystemHealth()
-      .then(setHealth)
-      .catch(() => setHealth(null));
+      .then((data) => {
+        setHealth(data);
+        setHealthFailed(data.status !== 'healthy');
+      })
+      .catch(() => {
+        setHealth(null);
+        setHealthFailed(true);
+      });
   }, []);
 
   return (
@@ -67,11 +74,19 @@ export function LandingPage() {
             <div className="hidden sm:flex items-center gap-2 text-xs text-slate-300 px-3 py-1.5 rounded-full bg-[#0b1120] border border-slate-800">
               <span
                 className={`h-2 w-2 rounded-full ${
-                  health?.status === 'healthy' ? 'bg-emerald-400' : 'bg-amber-400'
+                  health?.status === 'healthy'
+                    ? 'bg-emerald-400'
+                    : healthFailed
+                      ? 'bg-rose-400'
+                      : 'bg-amber-400'
                 }`}
               />
               <span>
-                {health?.status === 'healthy' ? 'Backend & PostgreSQL Online' : 'Connecting...'}
+                {health?.status === 'healthy'
+                  ? 'Backend & PostgreSQL Online'
+                  : healthFailed
+                    ? 'Backend Degraded (DB Offline)'
+                    : 'Connecting...'}
               </span>
             </div>
 
