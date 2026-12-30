@@ -84,9 +84,11 @@ export function LandingPage() {
               <span>
                 {health?.status === 'healthy'
                   ? 'Backend & PostgreSQL Online'
-                  : healthFailed
+                  : health
                     ? 'Backend Degraded (DB Offline)'
-                    : 'Connecting...'}
+                    : healthFailed
+                      ? 'Backend Unreachable'
+                      : 'Connecting...'}
               </span>
             </div>
 

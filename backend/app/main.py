@@ -59,10 +59,22 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    vercel_cors_regex = r"^https://.*\.vercel\.app$" if os.environ.get("VERCEL") else None
+    allowed_origins = list(dict.fromkeys([
+        *settings.cors_origin_list,
+        *(
+            [settings.frontend_origin.strip().rstrip("/")]
+            if settings.frontend_origin.strip()
+            else []
+        ),
+    ]))
+    vercel_cors_regex = (
+        r"^https://.*\.vercel\.app$"
+        if os.environ.get("VERCEL") and settings.app_env != "production"
+        else None
+    )
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.cors_origin_list,
+        allow_origins=allowed_origins,
         allow_origin_regex=settings.cors_origin_regex or vercel_cors_regex,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
