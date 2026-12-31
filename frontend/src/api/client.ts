@@ -2,7 +2,7 @@ const TOKEN_STORAGE_KEY = 'mythverse_access_token';
 
 // Relative paths allow Vite proxy in dev and same-origin reverse proxy in prod.
 // Explicit VITE_API_BASE_URL can override for split origins.
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || '';
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || '';
 
 export class ApiError extends Error {
   status: number;

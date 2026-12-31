@@ -88,3 +88,31 @@ def test_cors_origin_regex_allows_vercel_origins(monkeypatch):
         get_settings.cache_clear()
 
 
+def test_production_vercel_cors_restricts_wildcard_and_allows_frontend_origin(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.core.config import get_settings
+    from app.main import create_app
+
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-production-jwt-secret-at-least-32-chars")
+    monkeypatch.setenv("FRONTEND_ORIGIN", "https://mythverse-ai.vercel.app")
+    monkeypatch.setenv("CORS_ORIGIN_REGEX", "")
+    get_settings.cache_clear()
+    try:
+        app = create_app()
+        with TestClient(app) as cors_client:
+            allowed = cors_client.get(
+                "/",
+                headers={"Origin": "https://mythverse-ai.vercel.app"},
+            )
+            assert allowed.headers.get("access-control-allow-origin") == "https://mythverse-ai.vercel.app"
+
+            blocked = cors_client.get(
+                "/",
+                headers={"Origin": "https://untrusted-app.vercel.app"},
+            )
+            assert blocked.headers.get("access-control-allow-origin") is None
+    finally:
+        get_settings.cache_clear()

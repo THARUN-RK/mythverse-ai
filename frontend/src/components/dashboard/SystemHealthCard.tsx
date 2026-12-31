@@ -82,7 +82,13 @@ export function SystemHealthCard({ health, error, onRefresh }: SystemHealthCardP
                   {item.activeText}
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300/90">
+                <span
+                  className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                    item.label === 'PostgreSQL Database' && health?.database === 'disconnected'
+                      ? 'text-rose-400'
+                      : 'text-amber-300/90'
+                  }`}
+                >
                   <Clock className="h-3.5 w-3.5" />
                   {item.pendingText}
                 </span>
