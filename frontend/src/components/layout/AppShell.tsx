@@ -77,15 +77,22 @@ export function AppShell({ children, onNewProject }: AppShellProps) {
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [healthFailed, setHealthFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
     fetchSystemHealth()
       .then((res) => {
-        if (active) setHealth(res);
+        if (active) {
+          setHealth(res);
+          setHealthFailed(res.status !== 'healthy');
+        }
       })
       .catch(() => {
-        if (active) setHealth(null);
+        if (active) {
+          setHealth(null);
+          setHealthFailed(true);
+        }
       });
     return () => {
       active = false;
@@ -214,13 +221,21 @@ export function AppShell({ children, onNewProject }: AppShellProps) {
             <div className="flex items-center gap-2 text-xs">
               <span
                 className={`h-2 w-2 rounded-full ${
-                  health?.status === 'healthy' ? 'bg-emerald-400' : 'bg-amber-400'
+                  health?.status === 'healthy'
+                    ? 'bg-emerald-400'
+                    : healthFailed
+                      ? 'bg-rose-400'
+                      : 'bg-amber-400'
                 }`}
               />
               <span className="text-slate-300 font-medium">
                 {health?.status === 'healthy'
                   ? `API & Database Connected (Phase ${health.phase})`
-                  : 'Checking API Status...'}
+                  : health
+                    ? 'Backend Degraded (DB Offline)'
+                    : healthFailed
+                      ? 'Backend Unreachable'
+                      : 'Checking API Status...'}
               </span>
             </div>
           </div>

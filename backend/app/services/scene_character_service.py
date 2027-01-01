@@ -325,7 +325,7 @@ async def generate_scene_reference_image(
             project_id=project.id,
             service_name="gemini_image",
             operation_type="scene_reference_image",
-            model_id="gemini-nano-banana-3",
+            model_id=cfg.gemini_image_model,
             units=Decimal("1.0000"),
             unit_label="image",
             estimated_cost_usd=estimated_cost,

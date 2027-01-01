@@ -105,5 +105,12 @@ async def generate_scene_reference_route(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ProjectAccessDeniedError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
-    except (GeminiProviderError, GCSStorageError) as exc:
+    except GeminiProviderError as exc:
+        code = (
+            status.HTTP_503_SERVICE_UNAVAILABLE
+            if exc.not_configured
+            else status.HTTP_502_BAD_GATEWAY
+        )
+        raise HTTPException(status_code=code, detail=exc.message) from exc
+    except GCSStorageError as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc

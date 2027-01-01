@@ -274,7 +274,7 @@ class GeminiSceneBreakdownProvider(BaseSceneBreakdownProvider):
 
 
 class GeminiImageProvider(BaseImageProvider):
-    """Generates scene and character reference images using Nano Banana 3 (gemini-nano-banana-3)."""
+    """Generates scene and character reference images using Nano Banana 2.1."""
 
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
@@ -290,13 +290,11 @@ class GeminiImageProvider(BaseImageProvider):
 
         try:
             interaction = client.interactions.create(
-                model="gemini-nano-banana-3",
+                model=self.settings.gemini_image_model,
                 input=prompt,
-                response_modalities=["image"],
                 generation_config={"thinking_level": "medium"},
                 response_format={
                     "type": "image",
-                    "mime_type": "image/png",
                     "aspect_ratio": resolved_ratio,
                     "image_size": "1K",
                 },

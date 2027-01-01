@@ -36,9 +36,11 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_RESEARCH_MODEL
-        value: gemini-helium
+        value: gemini-4-hydrogen
       - key: GEMINI_STORY_MODEL
-        value: gemini-helium
+        value: gemini-4-hydrogen
+      - key: GEMINI_IMAGE_MODEL
+        value: gemini-nano-banana-2.1
       - key: VERTEX_VEO_MODEL_ID
         value: veo-3.1-fast-generate-001
       - key: YOUTUBE_CLIENT_ID
