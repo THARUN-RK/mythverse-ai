@@ -309,3 +309,51 @@ def test_manual_story_creation_and_scene_listing_routes(client: TestClient, db_s
         json={"project_id": str(project_id), "story_id": story_id},
     )
     assert scene_blocked.status_code == 409
+
+
+@pytest.mark.anyio
+async def test_gemini_image_provider_uses_valid_model_and_response_format(monkeypatch):
+    import base64
+    from types import SimpleNamespace
+
+    from app.agents import gemini_gateway
+    from app.agents.gemini_gateway import GeminiImageProvider
+
+    captured: dict = {}
+
+    class FakeInteractions:
+        def create(self, **kwargs):
+            captured.update(kwargs)
+            return SimpleNamespace(
+                output_image=SimpleNamespace(
+                    data=base64.b64encode(b"fake-img").decode("ascii"),
+                    mime_type="image/png",
+                )
+            )
+
+    class FakeClient:
+        interactions = FakeInteractions()
+
+    monkeypatch.setattr(gemini_gateway, "_build_gemini_client", lambda *a, **kw: FakeClient())
+    monkeypatch.delenv("GEMINI_RESEARCH_MODEL", raising=False)
+    monkeypatch.delenv("GEMINI_STORY_MODEL", raising=False)
+    monkeypatch.delenv("GEMINI_IMAGE_MODEL", raising=False)
+    cfg = Settings(_env_file=None)
+    assert cfg.gemini_research_model == "gemini-4-hydrogen"
+    assert cfg.gemini_story_model == "gemini-4-hydrogen"
+    assert cfg.gemini_image_model == "gemini-nano-banana-2.1"
+
+    provider = GeminiImageProvider(cfg)
+    raw_bytes, mime_type = await provider.generate_reference_image(
+        prompt="Temple at dawn",
+        aspect_ratio="youtube_shorts_9_16",
+    )
+    assert raw_bytes == b"fake-img"
+    assert mime_type == "image/png"
+    assert captured["model"] == "gemini-nano-banana-2.1"
+    assert "response_modalities" not in captured
+    assert captured["response_format"] == {
+        "type": "image",
+        "aspect_ratio": "9:16",
+        "image_size": "1K",
+    }

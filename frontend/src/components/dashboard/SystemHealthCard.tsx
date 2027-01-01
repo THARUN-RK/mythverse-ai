@@ -37,7 +37,7 @@ export function SystemHealthCard({ health, error, onRefresh }: SystemHealthCardP
       label: 'Gemini Research & Story API',
       ready: Boolean(health?.checks.gemini_api),
       activeText: 'Key Present',
-      pendingText: 'Scheduled Phase 3',
+      pendingText: 'Pending API Key',
     },
   ];
 

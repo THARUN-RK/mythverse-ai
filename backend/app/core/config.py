@@ -66,8 +66,9 @@ class Settings(BaseSettings):
 
     # AI Models (configurable, never hardcoded in service logic)
     gemini_api_key: str = ""
-    gemini_research_model: str = "gemini-helium"
-    gemini_story_model: str = "gemini-helium"
+    gemini_research_model: str = "gemini-4-hydrogen"
+    gemini_story_model: str = "gemini-4-hydrogen"
+    gemini_image_model: str = "gemini-nano-banana-2.1"
     vertex_veo_model_id: str = "veo-3.1-fast-generate-001"
     veo_cost_estimate_per_clip_usd: float = 0.75
     default_project_cost_limit_usd: float = 10.0
