@@ -292,3 +292,30 @@ def test_render_endpoint_rejects_when_no_scene_clips_exist(client: TestClient, d
     )
     assert res.status_code == 400
     assert "No generated Veo scene clips" in res.json()["detail"]
+
+
+def test_subtitle_route_returns_503_on_storage_error(
+    client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    from app.services import gcs_service
+    from app.services.gcs_service import GCSStorageError
+
+    def _fail_store(self, *args, **kwargs):
+        raise GCSStorageError("Storage backend unavailable.")
+
+    monkeypatch.setattr(gcs_service.GCSStorageService, "upload_or_store_bytes", _fail_store)
+    headers, _, project_id = _setup_project_with_story_and_scenes(client, db_session)
+    res = client.post(
+        "/api/translation/subtitles",
+        headers=headers,
+        json={
+            "project_id": str(project_id),
+            "language": "en",
+            "format": "srt",
+            "content": "1\n00:00:00,000 --> 00:00:03,000\nDawn breaks.\n",
+        },
+    )
+    assert res.status_code == 503
+    assert "unavailable" in res.json()["detail"]

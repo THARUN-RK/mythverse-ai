@@ -64,8 +64,15 @@ async def execute_video_job_task(
     reference_image_uri: str | None = None
     if job.scene_id:
         scene = db.scalar(select(Scene).where(Scene.id == job.scene_id))
-        if scene:
-            reference_image_uri = scene.reference_image_gcs_uri
+        if scene and scene.reference_image_gcs_uri:
+            if scene.reference_image_gcs_uri.startswith("gs://"):
+                reference_image_uri = scene.reference_image_gcs_uri
+            else:
+                logger.warning(
+                    "Skipping non-GCS scene reference image URI for Veo job %s: %s",
+                    job.id,
+                    scene.reference_image_gcs_uri,
+                )
 
     job.attempt_count += 1
     job.started_at = datetime.now(timezone.utc)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -421,13 +421,15 @@ async def generate_character_reference_image(
         aspect_ratio="16:9",
     )
     ext = "png" if "png" in mime_type else "jpg"
+    ref_id = uuid4()
     gcs_uri = gcs.upload_or_store_bytes(
-        object_path=f"projects/{project.id}/character-references/{char.id}.{ext}",
+        object_path=f"projects/{project.id}/character-references/{char.id}/{ref_id}.{ext}",
         data=img_bytes,
         content_type=mime_type,
     )
     db.add(
         CharacterReference(
+            id=ref_id,
             character_id=char.id,
             reference_type="portrait",
             prompt_used=prompt,
@@ -435,6 +437,22 @@ async def generate_character_reference_image(
         )
     )
     project.current_step = max(project.current_step, 7)
+
+    estimated_cost = Decimal("0.0400")
+    db.add(
+        UsageRecord(
+            user_id=project.owner_id,
+            project_id=project.id,
+            service_name="gemini_image",
+            operation_type="character_reference_image",
+            model_id=cfg.gemini_image_model,
+            units=Decimal("1.0000"),
+            unit_label="image",
+            estimated_cost_usd=estimated_cost,
+            metadata_json={"character_id": str(char.id), "reference_id": str(ref_id), "gcs_uri": gcs_uri},
+        )
+    )
+    project.estimated_cost_usd = project.estimated_cost_usd + estimated_cost
     db.commit()
 
     refreshed = db.scalar(

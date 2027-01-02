@@ -321,3 +321,62 @@ def test_worker_endpoint_rejects_missing_or_invalid_secret(client: TestClient):
         headers={"X-Mythverse-Worker-Secret": "wrong-secret"},
     )
     assert res_wrong.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_video_worker_skips_local_reference_image_uri(client: TestClient, db_session: Session):
+    from app.models.scene import Scene
+
+    _, user, project_id = _create_user_and_project(client, db_session, cost_limit=5.0)
+    scene = Scene(
+        project_id=project_id,
+        scene_number=1,
+        title="Local Fallback Frame",
+        setting_description="Temple courtyard at dawn.",
+        narration_text="Golden light touches the carved pillars.",
+        visual_prompt="Slow cinematic pan over stone temple pillars at sunrise.",
+        duration_seconds=6,
+        reference_image_gcs_uri=f"local://projects/{project_id}/scene-references/local.png",
+    )
+    db_session.add(scene)
+    db_session.commit()
+    db_session.refresh(scene)
+
+    dispatcher = MockTaskDispatcher()
+    gcs = MockGCSService()
+    captured: dict = {}
+
+    class CapturingVeoProvider(MockVeoProvider):
+        async def submit_clip_job(self, **kwargs) -> str:
+            captured.update(kwargs)
+            return "projects/test-proj/locations/asia-south1/operations/veo-op-local-skip"
+
+    cfg = Settings(
+        gcp_project_id="test-proj",
+        gcp_region="asia-south1",
+        gcs_media_bucket="mythverse-test-bucket",
+        cloud_tasks_queue="mythverse-video-jobs",
+        cloud_run_worker_url="https://worker.example.run.app",
+    )
+    create_and_dispatch_video_job(
+        db_session,
+        user,
+        VideoGenerateRequest(
+            project_id=project_id,
+            scene_id=scene.id,
+            prompt="Slow cinematic pan over stone temple pillars at sunrise.",
+            idempotency_key="idem-local-ref-skip-001",
+        ),
+        dispatcher=dispatcher,
+        gcs_service=gcs,
+        settings=cfg,
+    )
+    res = await execute_video_job_task(
+        db_session,
+        dispatcher.dispatched[0],
+        veo_provider=CapturingVeoProvider(),
+        gcs_service=gcs,
+        settings=cfg,
+    )
+    assert res["status"] == "polling"
+    assert captured["reference_image_uri"] is None

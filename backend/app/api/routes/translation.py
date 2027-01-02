@@ -16,6 +16,7 @@ from app.schemas.phase4 import (
     TranslationGenerateResponse,
     TranslationOverviewResponse,
 )
+from app.services.gcs_service import GCSStorageError
 from app.services.project_service import ProjectAccessDeniedError, ProjectNotFoundError
 from app.services.story_service import StoryNotFoundError
 from app.services.translation_service import (
@@ -40,6 +41,8 @@ async def generate_translation_route(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ProjectAccessDeniedError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except GCSStorageError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
     except GeminiProviderError as exc:
         code = (
             status.HTTP_503_SERVICE_UNAVAILABLE
@@ -62,6 +65,8 @@ def create_manual_subtitle_route(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ProjectAccessDeniedError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except GCSStorageError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
 
 
 @router.get("/{project_id}", response_model=TranslationOverviewResponse)

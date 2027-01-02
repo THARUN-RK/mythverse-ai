@@ -22,6 +22,7 @@ export function DashboardPage() {
       const res = await fetchSystemHealth();
       setHealth(res);
     } catch {
+      setHealth(null);
       setHealthError('Unable to reach backend /api/health endpoint.');
     }
   }, []);
@@ -45,7 +46,10 @@ export function DashboardPage() {
         if (active) setHealth(res);
       })
       .catch(() => {
-        if (active) setHealthError('Unable to reach backend /api/health endpoint.');
+        if (active) {
+          setHealth(null);
+          setHealthError('Unable to reach backend /api/health endpoint.');
+        }
       });
 
     fetchProjects()
