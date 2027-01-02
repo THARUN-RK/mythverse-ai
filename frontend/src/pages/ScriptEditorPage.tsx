@@ -48,12 +48,15 @@ export function ScriptEditorPage() {
     }
   };
 
-  const loadStories = useCallback(async (projectId: string) => {
+  const loadStories = useCallback(async (projectId: string, preferredStoryId?: string) => {
     if (!projectId) return;
     const res = await fetchProjectStories(projectId);
     setStories(res.stories);
     if (res.stories.length > 0) {
-      populateForm(res.stories[0]);
+      const target = preferredStoryId
+        ? res.stories.find((s) => s.id === preferredStoryId) ?? res.stories[0]
+        : res.stories[0];
+      populateForm(target);
     } else {
       populateForm(null);
     }
@@ -121,7 +124,7 @@ export function ScriptEditorPage() {
         setCitationTitle('');
         setCitationSummary('');
         setNotice(`Saved screenplay v${created.version}. Review & approve before Scene breakdown.`);
-        await loadStories(selectedProjectId);
+        await loadStories(selectedProjectId, created.id);
       } else {
         const updated = await updateStory(selectedStory.id, {
           title,
@@ -131,7 +134,7 @@ export function ScriptEditorPage() {
         });
         setNotice('Screenplay updated. Re-approve when ready for Scene breakdown.');
         populateForm(updated);
-        await loadStories(selectedProjectId);
+        await loadStories(selectedProjectId, updated.id);
       }
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : 'Failed to save screenplay.');
@@ -152,7 +155,7 @@ export function ScriptEditorPage() {
           ? 'Screenplay approved for Scene Breakdown and Video Generation!'
           : 'Screenplay marked as needing revision.'
       );
-      await loadStories(selectedProjectId);
+      await loadStories(selectedProjectId, res.id);
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : 'Approval update failed.');
     }
@@ -190,7 +193,6 @@ export function ScriptEditorPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setCreatingNew(true);
                   populateForm(null);
                   setCreatingNew(true);
                 }}

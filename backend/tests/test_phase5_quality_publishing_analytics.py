@@ -544,3 +544,65 @@ async def test_local_disk_render_signed_url_qa_and_youtube_upload_without_gcs(
     finally:
         get_settings.cache_clear()
 
+
+@pytest.mark.anyio
+async def test_analytics_handles_undecryptable_youtube_token(
+    client: TestClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    from app.core.security import TokenValidationError
+    from app.services import analytics_service
+
+    _, user, project_id, render_video = _setup_project_with_rendered_video(
+        client, db_session, resolution="token-check"
+    )
+    render_video.qa_status = QAStatus.PASSED
+    render_video.user_approved = True
+    db_session.commit()
+    cfg = Settings(
+        youtube_client_id="yt-client-id",
+        youtube_client_secret="yt-client-secret",
+        youtube_redirect_uri="http://localhost:8000/api/publishing/youtube/callback",
+    )
+    mock_yt = MockYouTubePublisher()
+    await connect_youtube_account(
+        db_session,
+        user,
+        YouTubeConnectRequest(authorization_code="analytics-err-code"),
+        publisher=mock_yt,
+        settings=cfg,
+    )
+
+    await upload_project_video_to_youtube(
+        db_session,
+        user,
+        YouTubeUploadRequest(
+            project_id=project_id,
+            video_id=render_video.id,
+            title="Token Rotation Check",
+            description="Verifies analytics sync degrades gracefully on rotated JWT secret.",
+            tags=["MythverseAI"],
+            privacy_status="private",
+        ),
+        publisher=mock_yt,
+        gcs_service=MockGCSService(),
+        settings=cfg,
+        local_video_override=Path(__file__),
+    )
+
+    async def _fail_decrypt(*args, **kwargs):
+        raise TokenValidationError("Stored OAuth credential could not be decrypted.")
+
+    monkeypatch.setattr(analytics_service, "ensure_fresh_access_token", _fail_decrypt)
+    analytics = await get_project_analytics(
+        db_session,
+        project_id,
+        user,
+        sync_youtube=True,
+        publisher=mock_yt,
+        settings=cfg,
+    )
+    assert analytics.youtube.live_sync_status.startswith("sync_failed:")
+    assert "decrypted" in analytics.youtube.live_sync_status
+

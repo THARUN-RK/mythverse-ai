@@ -256,6 +256,23 @@ async def test_langgraph_story_approval_gate_scenes_characters_and_images(
         settings=cfg,
     )
     assert len(char_with_img.references) == 1
+    char_with_img2 = await generate_character_reference_image(
+        db_session,
+        sc_res.characters[0].id,
+        user,
+        image_provider=MockImageAgent(),
+        gcs_service=gcs,
+        settings=cfg,
+    )
+    assert len(char_with_img2.references) == 2
+    ref_uris = {ref.gcs_uri for ref in char_with_img2.references}
+    assert len(ref_uris) == 2
+    cost_res = client.get("/api/cost", headers=headers)
+    assert cost_res.status_code == 200
+    char_img_records = [
+        r for r in cost_res.json()["records"] if r["operation_type"] == "character_reference_image"
+    ]
+    assert len(char_img_records) == 2
 
     # 6. Verify editing screenplay resets approval gate cleanly
     patch_res = client.patch(

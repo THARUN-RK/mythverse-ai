@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.agents.base import BaseYouTubePublisher
 from app.core.config import Settings, get_settings
+from app.core.security import TokenValidationError
 from app.models.character import Character
 from app.models.enums import (
     GeneratedVideoType,
@@ -202,8 +203,9 @@ async def get_project_analytics(
                     for pub_job in published_jobs:
                         db.refresh(pub_job)
                     live_sync_status = "synced"
-                except YouTubeAPIError as exc:
-                    live_sync_status = f"sync_failed: {exc.message}"
+                except (YouTubeAPIError, TokenValidationError) as exc:
+                    message = exc.message if isinstance(exc, YouTubeAPIError) else str(exc)
+                    live_sync_status = f"sync_failed: {message}"
 
     yt_summary = YouTubeAnalyticsSummary(
         published_videos_count=len(published_jobs),

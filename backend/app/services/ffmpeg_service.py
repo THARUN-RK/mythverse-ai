@@ -39,6 +39,14 @@ class FFmpegEditingService:
         return 1920, 1080
 
     @staticmethod
+    def _escape_concat_path(path: Path) -> str:
+        return path.as_posix().replace("'", "'\\''")
+
+    @staticmethod
+    def _escape_filter_path(path: Path) -> str:
+        return path.as_posix().replace(":", "\\:").replace("'", "'\\''")
+
+    @staticmethod
     def _run_cmd(cmd: list[str], *, step_name: str) -> subprocess.CompletedProcess[str]:
         proc = subprocess.run(
             cmd,
@@ -155,7 +163,7 @@ class FFmpegEditingService:
 
             concat_list_file = tmp_dir / "clips.txt"
             concat_list_file.write_text(
-                "\n".join(f"file '{p.as_posix()}'" for p in normalized_clips),
+                "\n".join(f"file '{self._escape_concat_path(p)}'" for p in normalized_clips),
                 encoding="utf-8",
             )
             self._run_cmd(
@@ -186,7 +194,7 @@ class FFmpegEditingService:
             merged_narration = tmp_dir / "merged_narration.wav"
             narr_list = tmp_dir / "narrations.txt"
             narr_list.write_text(
-                "\n".join(f"file '{p.as_posix()}'" for p in valid_narrations),
+                "\n".join(f"file '{self._escape_concat_path(p)}'" for p in valid_narrations),
                 encoding="utf-8",
             )
             self._run_cmd(
@@ -239,7 +247,7 @@ class FFmpegEditingService:
         # Burn subtitles directly with FFmpeg subtitles filter when SRT file is provided.
         video_map = "0:v"
         if subtitle_path is not None and subtitle_path.exists():
-            escaped_srt = str(subtitle_path).replace("\\", "/").replace(":", "\\:")
+            escaped_srt = self._escape_filter_path(subtitle_path)
             filter_complex_parts.append(
                 f"[0:v]subtitles='{escaped_srt}':force_style='FontSize=18,PrimaryColour=&H00EBF2F5,OutlineColour=&H00060911,Outline=2'[vout]"
             )

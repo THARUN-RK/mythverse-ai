@@ -126,7 +126,9 @@ def render_final_project_video(
         else:
             for idx, narr in enumerate(narrations):
                 if narr.gcs_uri and (cfg.gcs_configured or narr.gcs_uri.startswith("local://")):
-                    dst = work_dir / f"narr_{idx}.wav"
+                    raw_ext = Path(narr.gcs_uri).suffix.lower()
+                    ext = raw_ext if raw_ext in {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac"} else ".wav"
+                    dst = work_dir / f"narr_{idx}{ext}"
                     gcs.download_to_file(gcs_uri=narr.gcs_uri, destination_path=str(dst))
                     narration_paths.append(dst)
 

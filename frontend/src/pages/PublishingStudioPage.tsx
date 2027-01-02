@@ -146,6 +146,7 @@ export function PublishingStudioPage() {
 
   const handleProjectChange = (projectId: string) => {
     setSelectedProjectId(projectId);
+    setQaReport(null);
     const proj = projects.find((p) => p.id === projectId);
     if (proj) {
       setTitle(proj.title);
@@ -375,7 +376,10 @@ export function PublishingStudioPage() {
                       <label className="block text-xs text-slate-300 mb-1">Select Rendered Video</label>
                       <select
                         value={selectedVideoId}
-                        onChange={(e) => setSelectedVideoId(e.target.value)}
+                        onChange={(e) => {
+                          setSelectedVideoId(e.target.value);
+                          setQaReport(null);
+                        }}
                         className="w-full rounded-lg bg-[#070b15] border border-slate-800 px-3 py-2 text-xs text-[#f5f2eb]"
                       >
                         {videos.map((v) => (
@@ -422,7 +426,7 @@ export function PublishingStudioPage() {
                       </button>
                     </div>
 
-                    {qaReport && (
+                    {qaReport && qaReport.video_id === selectedVideoId && (
                       <div className="rounded-xl bg-[#070b15] border border-slate-800 p-4 space-y-2.5">
                         <div className="text-xs font-semibold text-[#e7c868]">
                           QA Checklist ({qaReport.checks.filter((c) => c.passed).length}/{qaReport.checks.length} Passed)
